@@ -1,4 +1,4 @@
-name: Atualizar balanços da CVM
+name: Atualizar balanços da CVM e proventos da B3
 
 on:
   schedule:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   gerar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,11 +19,14 @@ jobs:
           python-version: '3.12'
       - name: Gerar dados/fundamentos.json
         run: python scripts/gerar.py
+      - name: Gerar dados/proventos.json (B3)
+        # se a B3 falhar, mantém o arquivo anterior e segue com os balanços
+        run: python scripts/proventos.py || echo "::warning::proventos da B3 não atualizados"
       - name: Salvar se mudou
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dados/fundamentos.json
+          git add dados/fundamentos.json dados/proventos.json 2>/dev/null || git add dados/fundamentos.json
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
-          git commit -m "Atualiza balanços da CVM ($(date -u +%F))"
+          git commit -m "Atualiza balanços da CVM e proventos da B3 ($(date -u +%F))"
           git push

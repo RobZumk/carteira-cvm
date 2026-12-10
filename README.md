@@ -6,6 +6,10 @@ Para cada código de negociação o arquivo traz: lucro, receita, EBIT, deprecia
 
 O app da carteira junta isso com o preço do dia (brapi, grátis) e calcula P/L, P/VP, DY, ROE, margem líquida, dívida líquida/EBITDA, EV/EBITDA e o crescimento do lucro em 5 anos.
 
+## Proventos (B3)
+
+`scripts/proventos.py` gera `dados/proventos.json` com dividendos, JCP e rendimentos em dinheiro de todas as ações, FIIs, Fiagros e ETFs listados: tipo, valor por ação/cota, data-com, data de pagamento e período de referência. A fonte são as páginas públicas de empresas e fundos listados da B3; a lista de códigos de fundos vem da brapi (`/api/available`, grátis). Guarda os últimos 3 anos e tudo o que ainda vai ser pago.
+
 ## Como roda
 
 - `.github/workflows/atualizar.yml` roda toda segunda às 6h (Brasília) e também pelo botão *Run workflow*. Só faz commit se o arquivo mudar.

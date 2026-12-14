@@ -278,6 +278,34 @@ def indicadores_fiagro(meses=13):
     return out
 
 
+# ---------------------------------------------------------------- liquidez (B3, COTAHIST)
+
+def liquidez_b3(meses=3):
+    """Volume financeiro médio por pregão nos últimos meses fechados, pelo arquivo oficial de cotações históricas da B3."""
+    vol, dias, usados = defaultdict(float), set(), []
+    ref = HOJE.replace(day=1)
+    for i in range(1, meses + 1):
+        m = (ref.year * 12 + ref.month - 1) - i
+        a, mm = divmod(m, 12)
+        b = baixar(f'https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_M{mm + 1:02d}{a}.ZIP', tentativas=2, timeout=300)
+        if not b:
+            continue
+        usados.append(f'{mm + 1:02d}/{a}')
+        z = zipfile.ZipFile(io.BytesIO(b))
+        for linha in z.read(z.namelist()[0]).decode('latin1').splitlines():
+            if not linha.startswith('01') or linha[24:27] != '010':  # só mercado à vista
+                continue
+            cod = linha[12:24].strip()
+            if not re.fullmatch(r'[A-Z]{4}11', cod):
+                continue
+            dias.add(linha[2:10])
+            vol[cod] += int(linha[170:188]) / 100
+    if not dias:
+        return {}, None
+    n = len(dias)
+    return {t: round(v / n) for t, v in vol.items()}, f"B3, cotações históricas ({', '.join(sorted(usados))}), {n} pregões"
+
+
 # ---------------------------------------------------------------- macro
 
 def bcb(serie, n):
@@ -362,6 +390,15 @@ def main():
                 fiis[t]['emissoes'] = evs[:6]
     except Exception as e:
         print(f'aviso: sem emissões da B3 ({e})', file=sys.stderr)
+    try:
+        liq, fonte_liq = liquidez_b3()
+        for t, v in liq.items():
+            if t in fiis:
+                fiis[t]['liquidez'] = v
+        print(f'liquidez de {len(liq)} códigos ({fonte_liq})', file=sys.stderr)
+    except Exception as e:
+        fonte_liq = None
+        print(f'aviso: liquidez B3: {e}', file=sys.stderr)
     if a.so:
         so = {r + '11' for r in a.so.upper().split(',')}
         fiis = {t: v for t, v in fiis.items() if t in so}
@@ -370,7 +407,7 @@ def main():
     os.makedirs(a.saida, exist_ok=True)
     with open(os.path.join(a.saida, 'fiis.json'), 'w', encoding='utf-8') as fp:
         json.dump({'geradoEm': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                   'fonte': 'CVM (informes mensal e trimestral de FII e mensal de Fiagro) e B3 (emissões)', 'fiis': fiis},
+                   'fonte': 'CVM (informes mensal e trimestral de FII e mensal de Fiagro) e B3 (emissões e liquidez)', 'fonteLiquidez': fonte_liq, 'fiis': fiis},
                   fp, ensure_ascii=False, separators=(',', ':'))
     m = macro()
     try:  # o que falhar hoje fica com o valor da semana anterior (com a fonte antiga)

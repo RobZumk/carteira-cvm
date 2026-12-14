@@ -302,10 +302,12 @@ def acumulado(vs):
 
 def macro():
     m = {'geradoEm': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'fontes': {}}
-    s = bcb(432, 1)
-    if s:
-        m['selic'] = f(s[-1]['valor'])
-        m['fontes']['selic'] = f"BCB SGS 432 em {s[-1]['data']}"
+    for serie, nome in ((432, 'meta Selic'), (1178, 'Selic diária anualizada'), (4189, 'Selic acumulada no mês, anualizada')):
+        s = bcb(serie, 1)
+        if s:
+            m['selic'] = f(s[-1]['valor'])
+            m['fontes']['selic'] = f"BCB SGS {serie} ({nome}) em {s[-1]['data']}"
+            break
     for nome, serie in (('ipca12m', 433), ('igpm12m', 189)):
         v = bcb(serie, 12)
         if len(v) == 12:

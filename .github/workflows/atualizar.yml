@@ -1,4 +1,4 @@
-name: Atualizar balanços da CVM e proventos da B3
+name: Atualizar balanços, proventos e FIIs
 
 on:
   schedule:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   gerar:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,11 +22,14 @@ jobs:
       - name: Gerar dados/proventos.json (B3)
         # se a B3 falhar, mantém o arquivo anterior e segue com os balanços
         run: python scripts/proventos.py || echo "::warning::proventos da B3 não atualizados"
+      - name: Gerar dados/fiis.json e dados/macro.json (CVM, BCB, Tesouro)
+        # se alguma fonte falhar, mantém os arquivos anteriores e segue
+        run: python scripts/fiis.py || echo "::warning::FIIs/macro não atualizados"
       - name: Salvar se mudou
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dados/fundamentos.json dados/proventos.json 2>/dev/null || git add dados/fundamentos.json
+          git add dados/*.json
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
-          git commit -m "Atualiza balanços da CVM e proventos da B3 ($(date -u +%F))"
+          git commit -m "Atualiza balanços, proventos e FIIs ($(date -u +%F))"
           git push

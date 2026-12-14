@@ -63,6 +63,9 @@ def raizes():
     return sorted(acoes), sorted(fundos)
 
 
+EMISSOES = {}  # fundos: emissões de cotas (preço de subscrição), para comparar com o valor patrimonial
+
+
 def eventos(raiz, fundo):
     if fundo:
         j = get(f'{B3}/fundsProxy/fundsCall/GetListedSupplementFunds/' + b64({'cnpj': '0', 'identifierFund': raiz, 'typeFund': 7}))
@@ -71,6 +74,10 @@ def eventos(raiz, fundo):
         j = get(f'{B3}/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/' + b64({'issuingCompany': raiz, 'language': 'pt-br'}))
         bloco = j[0] if isinstance(j, list) and j else {}
     out = {}
+    for ev in bloco.get('subscriptions') or [] if fundo else []:
+        d, p = data(ev.get('subscriptionDate', '') or ev.get('lastDatePrior', '')), valor(ev.get('priceUnit', ''))
+        if d and p and d >= CORTE:
+            EMISSOES.setdefault(raiz + '11', []).append({'data': d.isoformat(), 'preco': round(p, 6), 'dataCom': (data(ev.get('lastDatePrior', '')) or d).isoformat()})
     for ev in bloco.get('cashDividends') or []:
         isin = ev.get('isinCode') or ev.get('assetIssued') or ''
         fim = CLASSE.get(isin[6:11])
@@ -117,7 +124,8 @@ def main():
     os.makedirs(os.path.dirname(a.saida) or '.', exist_ok=True)
     with open(a.saida, 'w', encoding='utf-8') as f:
         json.dump({'geradoEm': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                   'fonte': 'B3 - empresas e fundos listados (proventos em dinheiro)', 'proventos': tudo},
+                   'fonte': 'B3 - empresas e fundos listados (proventos em dinheiro)', 'proventos': tudo,
+                   'emissoes': {t: sorted(v, key=lambda e: e['data'], reverse=True) for t, v in EMISSOES.items()}},
                   f, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(tudo)} códigos com proventos em {a.saida}', file=sys.stderr)
 

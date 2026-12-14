@@ -281,12 +281,19 @@ def indicadores_fiagro(meses=13):
 # ---------------------------------------------------------------- macro
 
 def bcb(serie, n):
-    b = baixar(f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{serie}/dados/ultimos/{n}?formato=json', tentativas=5, timeout=60)
-    try:
-        return json.loads(b) if b else []
-    except Exception:
-        print(f'aviso: BCB série {serie} veio inválida', file=sys.stderr)
-        return []
+    """SGS do Banco Central. A rota /ultimos/ costuma dar 503; a consulta por período é o plano B."""
+    urls = [f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{serie}/dados/ultimos/{n}?formato=json',
+            f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{serie}/dados?formato=json&dataInicial={(HOJE - datetime.timedelta(days=430)).strftime('%d/%m/%Y')}&dataFinal={HOJE.strftime('%d/%m/%Y')}"]
+    for u in urls:
+        b = baixar(u, tentativas=4, timeout=60)
+        try:
+            v = json.loads(b) if b else []
+            if isinstance(v, list) and v:
+                return v[-n:]
+        except Exception:
+            pass
+    print(f'aviso: BCB série {serie} indisponível', file=sys.stderr)
+    return []
 
 
 def acumulado(vs):

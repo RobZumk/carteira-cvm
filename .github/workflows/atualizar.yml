@@ -3,7 +3,12 @@ name: Atualizar balanços, proventos e FIIs
 on:
   schedule:
     - cron: '0 9 * * 1'   # segunda-feira, 6h em Brasília
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      so_fiis:
+        description: 'Só FIIs e macro (pula balanços e proventos, leva ~3 min)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -18,8 +23,10 @@ jobs:
         with:
           python-version: '3.12'
       - name: Gerar dados/fundamentos.json
+        if: ${{ !inputs.so_fiis }}
         run: python scripts/gerar.py
       - name: Gerar dados/proventos.json (B3)
+        if: ${{ !inputs.so_fiis }}
         # se a B3 falhar, mantém o arquivo anterior e segue com os balanços
         run: python scripts/proventos.py || echo "::warning::proventos da B3 não atualizados"
       - name: Gerar dados/fiis.json e dados/macro.json (CVM, BCB, Tesouro)
